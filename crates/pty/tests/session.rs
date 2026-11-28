@@ -1,0 +1,194 @@
+//! Integration tests for `chamterm-pty`, run on Windows, macOS and Linux in CI.
+//!
+//! Every wait is for a condition with a deadline, never a fixed sleep.
+
+use std::path::Path;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
+
+use chamterm_pty::{Program, Session, SessionConfig, Size};
+
+/// Long enough for a slow CI runner to start a shell; a pass never waits this long.
+const DEADLINE: Duration = Duration::from_secs(30);
+
+/// A program that runs one shell command and exits.
+fn run_command(command: &str) -> Program {
+    if cfg!(windows) {
+        Program::new("cmd.exe", &["/d", "/c", command])
+    } else {
+        Program::new("/bin/sh", &["-c", command])
+    }
+}
+
+/// An interactive shell with no profile, for tests that type into it.
+fn bare_shell() -> Program {
+    if cfg!(windows) {
+        Program::new("powershell.exe", &["-NoLogo", "-NoProfile"])
+    } else {
+        Program::new("/bin/sh", &[])
+    }
+}
+
+fn spawn(program: Program, cwd: &Path) -> Session {
+    Session::spawn(&SessionConfig {
+        program,
+        cwd: cwd.to_path_buf(),
+        size: Size::default(),
+    })
+    .expect("the session starts")
+}
+
+/// Reads output until it contains `needle`, and returns everything read. Panics at the deadline, showing what
+/// arrived.
+fn read_until(session: &Session, needle: &str) -> String {
+    let start = Instant::now();
+    let mut seen = Vec::new();
+    while start.elapsed() < DEADLINE {
+        if let Ok(chunk) = session.output().recv_timeout(Duration::from_millis(100)) {
+            seen.extend_from_slice(&chunk);
+            if String::from_utf8_lossy(&seen).contains(needle) {
+                return String::from_utf8_lossy(&seen).into_owned();
+            }
+        }
+    }
+    panic!(
+        "no {needle:?} within {DEADLINE:?}; the output was:\n{}",
+        String::from_utf8_lossy(&seen)
+    );
+}
+
+/// Runs `f` on another thread and fails if it has not finished by the deadline.
+fn finishes_within_deadline<T: Send + 'static>(
+    what: &str,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> T {
+    let (done, finished) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = done.send(f());
+    });
+    finished
+        .recv_timeout(DEADLINE)
+        .unwrap_or_else(|_| panic!("{what} did not finish within {DEADLINE:?}"))
+}
+
+fn temp_dir(prefix: &str) -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix(prefix)
+        .tempdir()
+        .expect("a temporary directory")
+}
+
+#[test]
+fn output_arrives() {
+    let dir = temp_dir("chamterm-output-");
+    let session = spawn(run_command("echo chamterm-marker-7f3a"), dir.path());
+    read_until(&session, "chamterm-marker-7f3a");
+}
+
+#[test]
+fn program_starts_in_the_requested_directory() {
+    let dir = temp_dir("chamterm-cwd-");
+    let name = dir
+        .path()
+        .file_name()
+        .expect("a named directory")
+        .to_string_lossy()
+        .into_owned();
+    let print_cwd = if cfg!(windows) { "cd" } else { "pwd" };
+    let session = spawn(run_command(print_cwd), dir.path());
+    // macOS reports /var as /private/var and Windows may shorten the path, so match the unique directory name.
+    read_until(&session, &name);
+}
+
+#[test]
+fn resize_reaches_the_program() {
+    let dir = temp_dir("chamterm-resize-");
+    let mut session = spawn(bare_shell(), dir.path());
+    session
+        .resize(Size {
+            rows: 33,
+            cols: 101,
+        })
+        .expect("the resize succeeds");
+    // The echoed command line holds the expressions, not their values, so only the program's answer matches.
+    let ask = if cfg!(windows) {
+        "Write-Output ('size=' + [Console]::WindowHeight + 'x' + [Console]::WindowWidth)\r"
+    } else {
+        "echo \"size=$(stty size | tr ' ' x)\"\n"
+    };
+    session.write(ask.as_bytes()).expect("the command is typed");
+    read_until(&session, "size=33x101");
+}
+
+#[test]
+fn exit_status_is_reported() {
+    let dir = temp_dir("chamterm-exit-");
+    let mut session = spawn(run_command("exit 3"), dir.path());
+    let status = finishes_within_deadline("waiting for the exit", move || {
+        let status = session.wait().expect("the wait succeeds");
+        (status, session)
+    })
+    .0;
+    assert_eq!(status.code(), 3);
+    assert!(!status.success());
+}
+
+#[test]
+fn kill_ends_the_program() {
+    let dir = temp_dir("chamterm-kill-");
+    let long_running = if cfg!(windows) {
+        "ping -n 120 127.0.0.1 >NUL"
+    } else {
+        "sleep 120"
+    };
+    let mut session = spawn(run_command(long_running), dir.path());
+    assert_eq!(
+        session.try_wait().expect("the check succeeds"),
+        None,
+        "the program is still running before the kill"
+    );
+    session.kill().expect("the kill succeeds");
+    let mut session = finishes_within_deadline("waiting after the kill", move || {
+        session.wait().expect("the wait succeeds");
+        session
+    });
+    assert!(
+        session.try_wait().expect("the check succeeds").is_some(),
+        "the program has ended"
+    );
+}
+
+#[test]
+fn dropping_a_running_session_ends_it_and_its_reader() {
+    let dir = temp_dir("chamterm-drop-");
+    let session = spawn(bare_shell(), dir.path());
+    let pid = session
+        .process_id()
+        .expect("a running program has a process ID");
+    assert!(process_is_running(pid), "the shell runs before the drop");
+    // Drop joins the reader thread, so it returns only once the reader has stopped.
+    finishes_within_deadline("dropping the session", move || drop(session));
+    assert!(
+        !process_is_running(pid),
+        "the shell has ended after the drop"
+    );
+}
+
+/// Asks the operating system whether process `pid` exists, through its own tools, so the test needs no
+/// platform crate.
+fn process_is_running(pid: u32) -> bool {
+    if cfg!(windows) {
+        let out = std::process::Command::new("tasklist")
+            .args(["/FI", &format!("PID eq {pid}"), "/NH", "/FO", "CSV"])
+            .output()
+            .expect("tasklist runs");
+        String::from_utf8_lossy(&out.stdout).contains(&format!("\"{pid}\""))
+    } else {
+        std::process::Command::new("kill")
+            .args(["-0", &pid.to_string()])
+            .status()
+            .expect("kill runs")
+            .success()
+    }
+}
