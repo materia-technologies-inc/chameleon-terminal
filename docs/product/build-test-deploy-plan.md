@@ -3,7 +3,7 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.4'
+version: '1.5'
 created: 2026-11-27
 updated: 2026-11-28
 last-reviewed: 2026-11-28
@@ -13,6 +13,7 @@ open-questions: []
 blocked-on: null
 related:
   - docs/product/product-requirements.md
+  - docs/plans/dev-environment.md
 tags:
   - plan
   - mvp
@@ -50,9 +51,9 @@ These hold at the end of every step, and a step is not complete until they are c
 
 | Concern | Choice | Pinned in |
 | :------ | :----- | :-------- |
-| Rust | stable, a fixed version | `rust-toolchain.toml` |
-| Node | LTS, a fixed version | `.node-version` |
-| Package manager | `pnpm` | `package.json` `packageManager` |
+| Rust | `1.88.0`, the Materia standard | `rust-toolchain.toml` |
+| Node | `24.14.1`, the Materia standard | `.node-version` |
+| Package manager | `pnpm` `12.15.0`, the Materia standard | `package.json` `packageManager` |
 | App framework | Tauri v2, `@tauri-apps/cli` | `Cargo.toml`, `package.json` |
 | Frontend build | Vite + TypeScript | `package.json` |
 | Terminal | `@xterm/xterm`, `@xterm/addon-webgl`, `@xterm/addon-fit` | `package.json` |
@@ -80,13 +81,16 @@ These hold at the end of every step, and a step is not complete until they are c
 
 ### Step 0.2 — Empty Cargo workspace and CI
 
-- **Build:** a root `Cargo.toml` workspace with one placeholder crate, `crates/config`, holding a single function.
+- **Build:** a root `Cargo.toml` workspace (edition 2024, `unsafe_code` forbidden) with one placeholder crate,
+  `crates/config` (`chamterm-config`), holding the config file's name.
   `.github/workflows/ci.yml` runs fmt, clippy and tests on all three operating systems.
 - **Test:** one unit test in `crates/config`.
 - **Deploy:** none.
 - **Done when:**
-  - [ ] CI is green on all three operating systems.
-  - [ ] A deliberately failing test turns CI red, and is then removed.
+  - [x] CI is green on all three operating systems: run 46153998925, Rust 1.88.0 installed from
+    `rust-toolchain.toml` on each runner.
+  - [x] A deliberately failing test turns CI red, and is then removed: run 46154497319 failed at Test on all three;
+    the revert is green.
 
 ## Phase 1 — MVP
 
@@ -291,6 +295,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.5     | Mark Stega & Claude | **Step 0.2 done**: the Cargo workspace, `chamterm-config`, and `ci.yml` (fmt, clippy, tests) green on Windows, macOS and Linux; a deliberately failing test turned all three red, then was reverted<br><br>**The toolchain is the Materia standard** (Mark): Rust `1.88.0`, Node `24.14.1`, pnpm `12.15.0`, chameleon's pins, until [the dev environment](../plans/dev-environment.md) makes one standard for every Materia repository |
 | 2026-11-28 | 1.4     | Mark Stega & Claude | **Step 0.1 built**: `.gitattributes` (LF), `.editorconfig`, `.gitignore`, Rust `1.100.1` and Node `26.13.1` pinned, the MIT `LICENSE`, `CONTRIBUTING.md`, `CODEOWNERS` naming `MateriaAdmins`, ADR 0001, and the `docs/` folders. The CRLF check passes, and was seen to fail on the commit before. The `main` ruleset (Mark) requires a code owner's approval, with bypass for pull requests only; its check waits for the first pull request |
 | 2026-11-27 | 1.3     | Mark Stega & Claude | **Taskbar entries follow the user's taskbar** (Mark): one app ID for every process, as VS Code does, so each window is its own entry in Start11 or with "Combine taskbar buttons: Never", and grouped under Windows' default; checked in step 1.7 |
 | 2026-11-27 | 1.2     | Mark Stega & Claude | **MIT license** (Mark), in step 0.1<br><br>**Contributors need their own Chameleon license; Materia approves every pull request and makes every release** (Mark): `CONTRIBUTING.md`, `CODEOWNERS` and a required approval on `main` in step 0.1; only Materia starts the release workflow in step 1.14<br><br>**`chameleon-components-web` from npm**, the latest public release, `27.0.0-preview.2` today (Mark)<br><br>**One process per window** (Mark), so a crash takes down one window, not every session: step 1.7 rewritten around a lock and a local socket per root, with crash-isolation tests and a WebView2 user data folder per process; a memory risk added<br><br>**GitHub Releases, unsigned** (Mark), in step 1.14; signing and other channels after the MVP<br><br>**An opt-in update check** (Mark), off by default, in step 1.13<br><br>**A new open question**: whether each window gets its own taskbar button on Windows |
