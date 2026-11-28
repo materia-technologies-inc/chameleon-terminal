@@ -13,9 +13,12 @@ import "@materia-technologies-inc/chameleon-components-web/chameleon.css";
 import { generateThemeCssFromHex } from "@materia-technologies-inc/chameleon-components-web";
 
 import "./styles.css";
+import { startTerminal } from "./terminal";
 
 // One theme from one seed color; `system` follows the operating system's light or dark setting.
 const theme = generateThemeCssFromHex("#6750a4");
 const sheet = new CSSStyleSheet();
 sheet.replaceSync(theme.system);
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+
+void startTerminal(document.getElementById("terminal") as HTMLElement);

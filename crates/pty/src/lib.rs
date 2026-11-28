@@ -194,6 +194,12 @@ impl Session {
         &self.output
     }
 
+    /// Takes the output stream, so another thread can read it while the session is used elsewhere. The session's
+    /// own [`output`](Self::output) is empty afterwards.
+    pub fn take_output(&mut self) -> Receiver<Vec<u8>> {
+        std::mem::replace(&mut self.output, mpsc::channel().1)
+    }
+
     /// Sends `bytes` to the program as if typed.
     pub fn write(&mut self, bytes: &[u8]) -> Result<()> {
         let writer = self

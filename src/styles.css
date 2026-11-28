@@ -7,10 +7,9 @@ body {
   font-family: "Noto Sans", system-ui, sans-serif;
 }
 
-.placeholder {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
+#terminal {
   height: 100%;
+  box-sizing: border-box;
+  padding: 4px 0 0 4px;
+  overflow: hidden;
 }

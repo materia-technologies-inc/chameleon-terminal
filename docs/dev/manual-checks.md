@@ -1,0 +1,30 @@
+# Manual checks
+
+The checks a person runs on each operating system, because no test reaches them. A step of the
+[build, test and deploy plan](../product/build-test-deploy-plan.md) names the checks it needs; later steps repeat
+them. Record a result in the step's **Done when**, with who checked, the date, and the build (a CI run or a local
+`pnpm tauri dev`).
+
+## The terminal (step 1.3)
+
+Start ChamTerm from a shell in a directory you recognize (`pnpm tauri dev`, or the installed build). On a
+Windows Server or an older Windows 10 machine, where one is available, the prompt appearing at all is the first
+check: there the pseudo-console waits until xterm.js answers its cursor-position query.
+
+| # | Do | Expect |
+| :- | :- | :----- |
+| 1 | Look at the window | The default shell's prompt, in the launch directory: `pwsh` (else Windows PowerShell) on Windows, the login shell on macOS and Linux. The background and text follow the OS's light or dark setting |
+| 2 | Type `echo héllo €` and Enter | `héllo €` printed back, accented and euro characters intact |
+| 3 | `vim`, then resize the window | vim fills the window and redraws to the new size; `:q` returns to the prompt |
+| 4 | `htop` (macOS, Linux) or `btm` (Windows), then resize | It fills the window, redraws at the new size, and `q` quits |
+| 5 | `claude`, then resize | Claude Code starts, its input box follows the width, and `/exit` returns to the prompt |
+| 6 | `Ctrl+R` in the shell | The shell's reverse search, not a reload of the window |
+| 7 | `Ctrl+F`, `Ctrl+P` | Whatever the shell does with them; no find bar or print dialog from the webview |
+| 8 | Paste a few lines of text | They arrive as typed, in order |
+| 9 | `exit` | The shell ends. What the window does then is not yet decided; record what happens |
+
+## Change Log
+
+| Date       | Version | Author | Change  |
+| :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.0     | Mark Stega & Claude | **Created** with the terminal checks of step 1.3 |
