@@ -3,7 +3,7 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.5'
+version: '1.6'
 created: 2026-11-27
 updated: 2026-11-28
 last-reviewed: 2026-11-28
@@ -105,8 +105,13 @@ These hold at the end of every step, and a step is not complete until they are c
   - [ ] `pnpm tauri dev` opens a window titled "ChamTerm" on Windows and macOS, and on Linux under both
     Wayland and X11.
   - [ ] The `cw-*` element renders and is themed in all three webviews (WebView2, WKWebView, WebKitGTK).
-  - [ ] The size Chameleon adds to the frontend bundle is recorded, as a baseline for step 1.12.
-  - [ ] `docs/dev/building.md` describes the local setup on each operating system, including Linux's
+  - [x] The size Chameleon adds to the frontend bundle is recorded, as a baseline for step 1.12: the whole frontend
+    is 2.65 MB of JavaScript (671 kB gzipped) and 116 kB of CSS, almost all of it Chameleon, because importing the
+    package registers every `cw-*` component.
+  - [x] CI builds and bundles on all three operating systems (run 46171783155): `.msi` and NSIS on Windows, `.dmg`
+    on macOS, `.deb`, `.rpm` and AppImage on Linux. The installers are 17 MB, 9 MB and 103 MB as artifacts; the
+    AppImage carries its own WebKitGTK.
+  - [x] `docs/dev/building.md` describes the local setup on each operating system, including Linux's
     `webkit2gtk-4.1` packages.
 
 ### Step 1.2 — The PTY crate
@@ -288,6 +293,8 @@ rather than on a development build.
 - **Chameleon's bundle adds to startup.** Step 1.1 records its size, and step 1.12 shows whether only the
   components ChamTerm uses must be loaded.
 - **A process per window costs memory**: each window carries its own webview. Step 1.7 records it.
+- **Rust 1.88 holds Tauri at 2.11.** Tauri 2.12 and later need a newer Rust, so a newer Tauri waits for the Materia
+  standard's Rust to move.
 - **Startup under 300 ms** is tight for a webview on Windows (WebView2's first start). Step 1.12 measures it early
   enough to change course.
 
@@ -295,6 +302,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.6     | Mark Stega & Claude | **Step 1.1 built**: the Tauri host and a Vite + TypeScript 7.0.2 frontend with Chameleon `27.0.0-preview.2`, its license grant, a theme that follows the OS, and bundled fonts. CI green on all three operating systems, with installers kept as artifacts; the bundle size recorded. The window and the themed `cw-button` wait for a manual check on each operating system<br><br>**Tauri 2.11** (crate 2.11.6, api 2.11.1, cli 2.11.5): Rust 1.88 allows no later crate, and 2.13.0, published that day, failed pnpm's minimum release age; a risk added |
 | 2026-11-28 | 1.5     | Mark Stega & Claude | **Step 0.2 done**: the Cargo workspace, `chamterm-config`, and `ci.yml` (fmt, clippy, tests) green on Windows, macOS and Linux; a deliberately failing test turned all three red, then was reverted<br><br>**The toolchain is the Materia standard** (Mark): Rust `1.88.0`, Node `24.14.1`, pnpm `12.15.0`, chameleon's pins, until [the Chameleon environment](../plans/chameleon-environment.md) makes one standard for every Materia repository |
 | 2026-11-28 | 1.4     | Mark Stega & Claude | **Step 0.1 built**: `.gitattributes` (LF), `.editorconfig`, `.gitignore`, Rust `1.100.1` and Node `26.13.1` pinned, the MIT `LICENSE`, `CONTRIBUTING.md`, `CODEOWNERS` naming `MateriaAdmins`, ADR 0001, and the `docs/` folders. The CRLF check passes, and was seen to fail on the commit before. The `main` ruleset (Mark) requires a code owner's approval, with bypass for pull requests only; its check waits for the first pull request |
 | 2026-11-27 | 1.3     | Mark Stega & Claude | **Taskbar entries follow the user's taskbar** (Mark): one app ID for every process, as VS Code does, so each window is its own entry in Start11 or with "Combine taskbar buttons: Never", and grouped under Windows' default; checked in step 1.7 |
