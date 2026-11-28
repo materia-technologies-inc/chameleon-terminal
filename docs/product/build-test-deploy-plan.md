@@ -3,14 +3,13 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.9'
+version: '1.10'
 created: 2026-11-27
 updated: 2026-11-28
 last-reviewed: 2026-11-28
 owners:
   - Mark Stega
-open-questions:
-  - When the shell exits, does the window close, or stay with a message until a key is pressed? (step 1.3)
+open-questions: []
 blocked-on: null
 related:
   - docs/product/product-requirements.md
@@ -154,7 +153,8 @@ These hold at the end of every step, and a step is not complete until they are c
 - **Built:** output travels as raw bytes on the channel and is never decoded in Rust; chunks already waiting are
   joined into messages of up to 64 KiB. Input is sent as raw bytes, one request at a time, so keystrokes and pastes
   keep their order. The shell starts in ChamTerm's working directory; a reload of the webview ends the old shell and
-  starts a new one. xterm.js 6.0.0 with the fit addon 0.11.0; its background and text come from the Chameleon theme.
+  starts a new one. When the shell exits, the window closes (Mark); a thread waits on the program, because on
+  Windows the output does not end when the shell does. xterm.js 6.0.0 with the fit addon 0.11.0; its background and text come from the Chameleon theme.
 - **Done when:**
   - [x] The bridge's four tests pass on all three operating systems (run 46191482099), each seen to fail with its
     behavior broken: order, cuts inside a character and an escape sequence, bounded messages, and stopping when
@@ -225,7 +225,7 @@ These hold at the end of every step, and a step is not complete until they are c
 
 - **Build:** a tab bar from Chameleon components. On macOS `Cmd+T` opens a tab in the window's root, `Cmd+W` closes
   one and `Cmd+1–9` switches; on Windows and Linux they are `Ctrl+Shift+T`, `Ctrl+Shift+W` and `Alt+1–9`. Each tab owns its PTY session. Closing a window ends all of its sessions. A tab closes when its shell
-  exits.
+  exits, and the window when its last shell does (Mark).
 - **Test:**
   - Frontend unit tests for the tab state: open, close, switch, close the active tab, close the last tab.
   - A Rust test that closing a window leaves no child processes.
@@ -316,6 +316,9 @@ rather than on a development build.
   change, with pnpm's minimum release age deciding the version.
 - **The copied `toolchain.jsonc` can drift** from chameleon's until the Chameleon environment serves the standard.
   Nothing checks the copy against the pins in `rust-toolchain.toml`, `.node-version` and `package.json` yet.
+- **`resize_reaches_the_program` fails under heavy load on Windows**: with the CPU at 100% it failed 2 runs in 3
+  locally, on the code before and after step 1.3's exit watch alike, because PowerShell had not answered within the
+  30-second deadline. CI has not seen it. Reproduce: `cargo test -p chamterm-pty --test session` beside a build.
 - **Startup under 300 ms** is tight for a webview on Windows (WebView2's first start). Step 1.12 measures it early
   enough to change course.
 
@@ -323,6 +326,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.10    | Mark Stega & Claude | **The window closes when its last shell exits** (Mark); the open question is closed. `chamterm-pty` gains an exit watch, tested and seen to fail, and corrects portable-pty 0.9.0's Windows killer, which reports success as failure. A risk added: the resize test fails under heavy load |
 | 2026-11-28 | 1.9     | Mark Stega & Claude | **Step 1.3 built**: xterm.js 6.0.0 bound to one PTY session, output as raw bytes on a channel, input in order; the bridge's four tests green on all three operating systems and each seen to fail. The manual check waits; an open question added: what the window does when the shell exits |
 | 2026-11-28 | 1.8     | Mark Stega & Claude | **The Materia standard moved** (Mark): Rust `1.100.1`, Node `26.13.1`, pnpm `12.24.0`, from chameleon's new `toolchain.jsonc`, now copied to the repository root until the Chameleon environment serves it. The Rust risk on Tauri becomes a choice; a drift risk added |
 | 2026-11-28 | 1.7     | Mark Stega & Claude | **Step 1.2 done**: `chamterm-pty` and six integration tests, green on all three operating systems and each seen to fail with its behavior broken. The tests answer the pseudo-console's cursor-position query, which GitHub's Windows Server runners send and Windows 11 does not; step 1.3's manual check notes it<br><br>**Step 1.1 checked on Windows** (Mark): the window, title, bundled font, theme and `cw-button` render from the CI installer; macOS and Linux wait for a machine |

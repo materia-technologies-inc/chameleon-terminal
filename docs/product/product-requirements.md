@@ -3,9 +3,9 @@ kind: requirements
 scope: product
 status: draft
 confidence: medium
-version: '1.4'
+version: '1.5'
 created: 2026-11-27
-updated: 2026-11-27
+updated: 2026-11-28
 last-reviewed: 2026-11-27
 owners:
   - Mark Stega
@@ -45,6 +45,7 @@ To support **Windows**, **macOS**, and **Linux**, keep a small footprint, and ea
 ### 3.2 Terminal & Tab Management
 * **Cross-Platform PTY:** Seamless shell spawning using ConPTY (`OpenConsole.exe`) on Windows (PowerShell, CMD, WSL) and Unix PTYs on macOS and Linux (`zsh`, `bash`, `fish`, or the user's login shell).
 * **Simple Tab Bar:** Clean, minimal top tab bar per window. On macOS: `Cmd + T` to open, `Cmd + W` to close, `Cmd + 1–9` to switch. On Windows and Linux: `Ctrl + Shift + T`, `Ctrl + Shift + W` and `Alt + 1–9`, so `Ctrl + W` and `Ctrl + T` stay with the shell, as in Windows Terminal and GNOME Terminal.
+* **A Window Closes With Its Last Shell:** when a tab's shell exits, the tab closes; when the last shell in a window exits, the window closes.
 * **Standard Terminal Input:** Direct `xterm.js` keyboard handling without a separate Warp-style multiline input box, ensuring 100% compatibility with interactive TUIs like Claude Code, `vim`, or `htop`.
 * **Process Activity & Completion Alerts:**
   * Visual indicator on background tabs when output is actively streaming or when a command finishes.
@@ -79,6 +80,7 @@ The architecture must keep the UI layout modular so a collapsible sidebar and sp
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.5     | Mark Stega & Claude | **A window closes when its last shell exits** (Mark) |
 | 2026-11-27 | 1.4     | Mark Stega & Claude | **Taskbar entries follow the user's taskbar** (Mark): one shared app ID, as VS Code does, so each window is its own entry in Start11 or with "Combine taskbar buttons: Never", and the user can still group them |
 | 2026-11-27 | 1.3     | Mark Stega & Claude | **MIT license** (Mark)<br><br>**One process per window** (Mark), each with its own taskbar entry, so a crash in one window leaves the others running<br><br>**An opt-in update check** (Mark), off by default, is the only network access<br><br>**Distribution is GitHub Releases, unsigned** (Mark), to start<br><br>**Contributors need their own Chameleon license; Materia gates pull requests and releases** (Mark) |
 | 2026-11-27 | 1.2     | Mark Stega & Claude | **A desktop launch opens a directory picker** (Mark); a shell launch never does<br><br>**A directory has one window** (Mark): a second `chamterm <path>` focuses it; `--new-window` opens another<br><br>**Tab keys on Windows and Linux are `Ctrl+Shift+T`/`W` and `Alt+1–9`** (Mark), leaving `Ctrl+W` and `Ctrl+T` to the shell; macOS keeps `Cmd`<br><br>**The UI chrome uses Chameleon's `cw-*` web components** (Mark) |

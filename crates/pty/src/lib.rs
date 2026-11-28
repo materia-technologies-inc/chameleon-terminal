@@ -10,9 +10,11 @@ use std::fmt;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
+use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant};
 
-use portable_pty::{Child, CommandBuilder, MasterPty, PtySize, native_pty_system};
+use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
 pub use platform::default_shell;
 
@@ -91,6 +93,60 @@ impl ExitStatus {
     }
 }
 
+/// Tells any thread when a session's program has ended. Clones watch the same program.
+#[derive(Debug, Clone)]
+pub struct ExitWatch(Arc<(Mutex<Option<ExitStatus>>, Condvar)>);
+
+impl ExitWatch {
+    fn new() -> Self {
+        Self(Arc::new((Mutex::new(None), Condvar::new())))
+    }
+
+    fn set(&self, status: ExitStatus) {
+        let (lock, changed) = &*self.0;
+        *lock.lock().unwrap_or_else(|e| e.into_inner()) = Some(status);
+        changed.notify_all();
+    }
+
+    /// How the program ended, or `None` while it still runs.
+    pub fn status(&self) -> Option<ExitStatus> {
+        *self.0.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Blocks until the program ends.
+    pub fn wait(&self) -> ExitStatus {
+        let (lock, changed) = &*self.0;
+        let mut status = lock.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if let Some(status) = *status {
+                return status;
+            }
+            status = changed.wait(status).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    /// Blocks until the program ends or `timeout` passes.
+    pub fn wait_timeout(&self, timeout: Duration) -> Option<ExitStatus> {
+        let deadline = Instant::now() + timeout;
+        let (lock, changed) = &*self.0;
+        let mut status = lock.lock().unwrap_or_else(|e| e.into_inner());
+        loop {
+            if status.is_some() {
+                return *status;
+            }
+            let left = deadline.checked_duration_since(Instant::now())?;
+            status = changed
+                .wait_timeout(status, left)
+                .unwrap_or_else(|e| e.into_inner())
+                .0;
+        }
+    }
+}
+
+/// How long dropping a session waits for its program to end after the hang-up, so a program that ignores it cannot
+/// stall a window closing.
+const DROP_GRACE: Duration = Duration::from_secs(2);
+
 /// An error from the PTY, naming what was being done.
 #[derive(Debug)]
 pub struct Error {
@@ -121,10 +177,15 @@ fn io_err(action: &'static str) -> impl FnOnce(std::io::Error) -> Error {
 
 /// One program running in a pseudo-terminal.
 ///
-/// Dropping a session kills its program if it is still running, closes the pseudo-terminal, and waits for the
+/// A thread owns the program and waits for it, so its end is known even while nothing reads the output; on Windows
+/// the output does not end when the program does.
+///
+/// Dropping a session ends its program if it is still running, closes the pseudo-terminal, and waits for the
 /// thread reading its output, so no reader thread outlives its session.
 pub struct Session {
-    child: Box<dyn Child + Send + Sync>,
+    killer: Box<dyn ChildKiller + Send + Sync>,
+    process_id: Option<u32>,
+    exit: ExitWatch,
     writer: Option<Box<dyn Write + Send>>,
     master: Option<Box<dyn MasterPty + Send>>,
     output: Receiver<Vec<u8>>,
@@ -145,10 +206,22 @@ impl Session {
         command.env("COLORTERM", "truecolor");
         command.env("TERM_PROGRAM", "ChamTerm");
 
-        let child = pair
+        let mut child = pair
             .slave
             .spawn_command(command)
             .map_err(pty_err("starting the program"))?;
+        let killer = child.clone_killer();
+        let process_id = child.process_id();
+        let exit = ExitWatch::new();
+        let watch = exit.clone();
+        thread::Builder::new()
+            .name("chamterm-pty-waiter".into())
+            .spawn(move || {
+                // A failed wait means the program can no longer be waited for; report it as ended.
+                let code = child.wait().map_or(u32::MAX, |s| s.exit_code());
+                watch.set(ExitStatus { code });
+            })
+            .map_err(io_err("starting the exit waiter"))?;
         // The child holds its own handle to the terminal; ours would keep it open after the child exits.
         drop(pair.slave);
 
@@ -180,7 +253,9 @@ impl Session {
             .map_err(io_err("starting the output reader"))?;
 
         Ok(Self {
-            child,
+            killer,
+            process_id,
+            exit,
             writer: Some(writer),
             master: Some(pair.master),
             output,
@@ -221,48 +296,44 @@ impl Session {
             .map_err(pty_err("resizing the terminal"))
     }
 
-    /// The program's process ID, while it runs.
+    /// The program's process ID.
     pub fn process_id(&self) -> Option<u32> {
-        self.child.process_id()
+        self.process_id
     }
 
     /// How the program ended, or `None` while it still runs.
     pub fn try_wait(&mut self) -> Result<Option<ExitStatus>> {
-        self.child
-            .try_wait()
-            .map(|status| {
-                status.map(|s| ExitStatus {
-                    code: s.exit_code(),
-                })
-            })
-            .map_err(io_err("checking the program"))
+        Ok(self.exit.status())
     }
 
     /// Waits for the program to end.
     pub fn wait(&mut self) -> Result<ExitStatus> {
-        self.child
-            .wait()
-            .map(|s| ExitStatus {
-                code: s.exit_code(),
-            })
-            .map_err(io_err("waiting for the program"))
+        Ok(self.exit.wait())
     }
 
-    /// Ends the program.
+    /// A watch on the program's end, for another thread.
+    pub fn exit_watch(&self) -> ExitWatch {
+        self.exit.clone()
+    }
+
+    /// Ends the program: on Windows by terminating it, on macOS and Linux with a hang-up (`SIGHUP`), as closing a
+    /// terminal does.
     pub fn kill(&mut self) -> Result<()> {
-        self.child.kill().map_err(io_err("ending the program"))
+        if self.exit.status().is_some() {
+            return Ok(());
+        }
+        platform::kill(self.killer.as_mut()).map_err(io_err("ending the program"))
     }
 }
 
 impl Drop for Session {
     fn drop(&mut self) {
-        if matches!(self.child.try_wait(), Ok(None)) {
-            let _ = self.child.kill();
-        }
-        let _ = self.child.wait();
-        // Closing the terminal ends the reader's blocking read; on Windows nothing else does.
+        let _ = self.kill();
+        // Closing the terminal ends the reader's blocking read; on Windows nothing else does. On macOS and Linux it
+        // also hangs up the terminal, a second signal to end.
         self.writer.take();
         self.master.take();
+        self.exit.wait_timeout(DROP_GRACE);
         if let Some(reader) = self.reader.take() {
             let _ = reader.join();
         }

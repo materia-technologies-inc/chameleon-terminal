@@ -182,6 +182,33 @@ fn exit_status_is_reported() {
 }
 
 #[test]
+fn the_exit_watch_tells_another_thread() {
+    let dir = temp_dir("chamterm-watch-");
+    let mut session = spawn(run_command("exit 3"), dir.path());
+    let watch = session.exit_watch();
+    let (told, heard) = mpsc::channel();
+    thread::spawn(move || {
+        let _ = told.send(watch.wait());
+    });
+    // Nothing here asks the session: only the watch can report the end. The output never ends on Windows, so
+    // this is how a window learns its shell has gone.
+    let start = Instant::now();
+    let mut terminal = Terminal::new();
+    while start.elapsed() < DEADLINE {
+        if let Ok(status) = heard.try_recv() {
+            assert_eq!(status.code(), 3);
+            return;
+        }
+        terminal.pump(&mut session, Duration::from_millis(100));
+    }
+    panic!(
+        "the watch did not report the end within {DEADLINE:?}; the output was:
+{}",
+        terminal.text()
+    );
+}
+
+#[test]
 fn kill_ends_the_program() {
     let dir = temp_dir("chamterm-kill-");
     let long_running = if cfg!(windows) {
