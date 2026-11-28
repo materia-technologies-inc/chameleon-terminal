@@ -16,6 +16,9 @@ node_modules/
 .env.*
 .claude/settings.local.json
 
+# Chameleon license grant: written by the build, holds a live grant
+chameleon.grant.js
+
 # Operating systems and editors
 .DS_Store
 Thumbs.db

@@ -1,0 +1,24 @@
+[package]
+name = "chamterm"
+description = "ChamTerm: a terminal for running CLI agents beside build and test sessions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# The `_lib` suffix keeps the library's name apart from the binary's, which Windows needs:
+# https://github.com/rust-lang/cargo/issues/8519
+name = "chamterm_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.6", features = [] }
+
+[dependencies]
+# Rust 1.88, the Materia standard, holds Tauri at 2.11: 2.12 needs a newer Rust.
+tauri = { version = "2.11", features = [] }
+
+[lints]
+workspace = true

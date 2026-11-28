@@ -13,15 +13,41 @@ permissions:
   contents: read
 
 jobs:
-  rust:
-    name: Rust (${{ matrix.os }})
+  build:
+    name: Build (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
+    env:
+      # The Chameleon license grant is fetched during the frontend build.
+      CHAMELEON_LICENSE_TOKEN: ${{ secrets.CHAMELEON_LICENSE_TOKEN }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Linux packages for Tauri (WebKitGTK)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file \
+            libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+
+      # pnpm's version comes from package.json's packageManager, Node's from .node-version.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Type check
+        run: pnpm check
+
+      - name: Frontend build
+        run: pnpm build
 
       # rustup on the runner reads rust-toolchain.toml and installs the pinned version.
       - name: Show toolchain
@@ -37,3 +63,19 @@ jobs:
 
       - name: Test
         run: cargo test --workspace
+
+      - name: Tauri bundle
+        run: pnpm tauri build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chamterm-${{ runner.os }}
+          path: |
+            target/release/bundle/**/*.msi
+            target/release/bundle/**/*-setup.exe
+            target/release/bundle/**/*.dmg
+            target/release/bundle/**/*.deb
+            target/release/bundle/**/*.rpm
+            target/release/bundle/**/*.AppImage
+          if-no-files-found: error
+          retention-days: 14
