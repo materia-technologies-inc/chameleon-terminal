@@ -15,9 +15,9 @@ ChamTerm is open source under the [MIT license](LICENSE). Contributions are welc
 
 | Tool | Version | Pinned in |
 | :--- | :------ | :-------- |
-| Rust | 1.100.1 | `rust-toolchain.toml` (rustup installs it on first use) |
-| Node | 26.13.1 | `.node-version` |
-| Package manager | `pnpm` (not `npm` or `yarn`) | `package.json` |
+| Rust | 1.88.0 | `rust-toolchain.toml` (rustup installs it on first use) |
+| Node | 24.14.1 | `.node-version` |
+| Package manager | `pnpm` 12.15.0 (not `npm` or `yarn`) | `package.json` |
 
 Platform setup, including Linux's `webkit2gtk-4.1` packages, will be in `docs/dev/building.md`.
 
