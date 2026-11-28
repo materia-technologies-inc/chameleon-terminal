@@ -2,12 +2,12 @@
 
 ## 1. The toolchain
 
-ChamTerm builds with the Materia standard: Rust `1.88.0`, Node `24.14.1`, pnpm `12.15.0`. They are named in
+ChamTerm builds with the Materia standard: Rust `1.100.1`, Node `26.13.1`, pnpm `12.24.0`. They are named in
 `rust-toolchain.toml`, `.node-version` and `package.json`'s `packageManager`.
 
 - **On a Materia machine,** chameleon's startup script has installed them already.
 - **Elsewhere,** install rustup (it reads `rust-toolchain.toml` and fetches the pinned Rust on the first build), Node
-  `24.14.1`, and pnpm through Corepack: `corepack enable`.
+  `26.13.1`, and pnpm through Corepack: `corepack enable`.
 
 ## 2. Operating system packages
 

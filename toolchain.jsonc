@@ -1,0 +1,109 @@
+// ============================================================
+// The Materia toolchain standard: a verbatim copy of chameleon's
+// toolchain.jsonc, taken 2026-11-28 from the deno-to-bun-p2 work.
+// ChamTerm uses only rust, node and pnpm (and never Deno). Their pins
+// are repeated in rust-toolchain.toml, .node-version and package.json.
+// This copy retires when the chameleon-environment repository
+// (docs/plans/chameleon-environment.md) serves the standard.
+// ============================================================
+{
+  // ------------------------------------------------------------
+  // Bun runtime version
+  // Managed by Proto (proto pin bun <version>)
+  // Exact and moved deliberately: patch releases change behavior.
+  // Nothing merged runs on it yet; see
+  // documentation/planning/deno-to-bun/deno-to-bun.md
+  // ------------------------------------------------------------
+  "bun": "1.4.5",
+  // ------------------------------------------------------------
+  // Deno runtime version
+  // Installed directly by Stage 1 before the Stage 2 scripts
+  // (bootstrap-environment.ts / verify-environment.ts) run
+  // ------------------------------------------------------------
+  "deno": "2.9.8",
+  // ------------------------------------------------------------
+  // .NET SDK versions
+  // Stage 1 derives global.json pins from this list by major train:
+  // - components.blazor/global.json => last SDK from previous major train
+  // - repl.blazor/global.json => same pin as components.blazor
+  // - repo-root global.json => last SDK from latest major train
+  // - website/global.json => same pin as the repo root (the website's own copy)
+  // If only one major train is present, all global.json files use it.
+  // Installed via dotnet-install script (cross-platform)
+  // ------------------------------------------------------------
+  "dotnet": "10.0.404,11.0.100",
+  // ------------------------------------------------------------
+  // GitHub CLI exact pinned version
+  // Installed by bootstrap-environment.ts from the matching GitHub release
+  // artifact into a managed user tool directory, then validated exactly by
+  // verify-environment.ts, github-ci, and WebsiteManager before they invoke
+  // GitHub workflows.
+  // ------------------------------------------------------------
+  "gh": "2.92.0",
+  // ------------------------------------------------------------
+  // Moon task runner version
+  // Managed by Proto (proto pin moon <version>)
+  // ------------------------------------------------------------
+  "moon": "2.6.0",
+  // ------------------------------------------------------------
+  // Node.js version
+  // Managed by Proto (proto pin node <version>)
+  // ------------------------------------------------------------
+  "node": "26.13.1",
+  // ------------------------------------------------------------
+  // PNPM package manager version
+  // Managed by Proto (proto pin pnpm <version>)
+  // ------------------------------------------------------------
+  "pnpm": "12.24.0",
+  // ------------------------------------------------------------
+  // Proto version
+  // Check ONLY - Mismatch will cancel the bootstrap process with an error
+  // ------------------------------------------------------------
+  "proto": "0.64.0",
+  // ------------------------------------------------------------
+  // Rust toolchain version
+  // Installed via rustup
+  // Pinning ensures deterministic WASM builds
+  // ------------------------------------------------------------
+  "rust": "1.100.1",
+  // ------------------------------------------------------------
+  // TypeScript — TWO pins, deliberately
+  //
+  // The repo runs a dual install (documentation/planning/typescript-modernization/typescript-modernization.md):
+  //
+  // - typescriptBuild  the native (Go) compiler every tsc invocation runs. Each
+  //                    project that compiles with it declares the alias
+  //                    `"typescript-build": "npm:typescript@<pin>"` and runs
+  //                    `bun run --no-install node_modules/typescript-build/bin/tsc`;
+  //                    a command not yet moved to Bun runs
+  //                    `deno run -A npm:typescript@<pin>`. This is what compiles
+  //                    the tree. Never run a bare `tsc` beside the alias: its bin
+  //                    is also `tsc`, and pnpm links it over the API pin's.
+  // - typescriptApi    the JS-based line that tools importing the TypeScript
+  //                    programmatic API must resolve: typescript-eslint,
+  //                    svelte-check/vue-tsc, and the api-dataset analyzer.
+  //                    TypeScript 7.0 ships no JS API (7.1 will), so this pin
+  //                    cannot simply advance to match the build pin.
+  //
+  // Both are consumed by verify-typescript-pins.ts, which fails the build when
+  // any package.json devDependency or typescript-build alias, deno.json import
+  // alias, or moon.yml/deno.json invocation string disagrees with them. Bump here, then run
+  // `deno task verify-typescript-pins -- --apply` to propagate.
+  //
+  // When typescript-eslint ships TypeScript 7.1-API support the two pins
+  // collapse into one; until then the split is load-bearing and must stay
+  // declared rather than implied by ~20 scattered strings.
+  // ------------------------------------------------------------
+  "typescriptApi": "6.0.3",
+  "typescriptBuild": "7.0.2",
+  // ------------------------------------------------------------
+  // wasm32 target support
+  // The bootstrap script always ensures wasm32-unknown-unknown exists.
+  // This target is not versioned separately from Rust, so there is no
+  // dedicated toolchain entry for it.
+  // ------------------------------------------------------------
+  "wasmTarget": "wasm32-unknown-unknown",
+  // The docs MCP server's WASM build (website/Server.MCP, wasm32-wasip1). Installed
+  // and verified beside wasmTarget; like it, not versioned separately.
+  "wasiTarget": "wasm32-wasip1"
+}

@@ -3,7 +3,7 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.7'
+version: '1.8'
 created: 2026-11-27
 updated: 2026-11-28
 last-reviewed: 2026-11-28
@@ -51,9 +51,10 @@ These hold at the end of every step, and a step is not complete until they are c
 
 | Concern | Choice | Pinned in |
 | :------ | :----- | :-------- |
-| Rust | `1.88.0`, the Materia standard | `rust-toolchain.toml` |
-| Node | `24.14.1`, the Materia standard | `.node-version` |
-| Package manager | `pnpm` `12.15.0`, the Materia standard | `package.json` `packageManager` |
+| Rust | `1.100.1`, the Materia standard | `rust-toolchain.toml` |
+| Node | `26.13.1`, the Materia standard | `.node-version` |
+| Package manager | `pnpm` `12.24.0`, the Materia standard | `package.json` `packageManager` |
+| The standard itself | chameleon's `toolchain.jsonc`, copied | `toolchain.jsonc` |
 | App framework | Tauri v2, `@tauri-apps/cli` | `Cargo.toml`, `package.json` |
 | Frontend build | Vite + TypeScript | `package.json` |
 | Terminal | `@xterm/xterm`, `@xterm/addon-webgl`, `@xterm/addon-fit` | `package.json` |
@@ -303,8 +304,10 @@ rather than on a development build.
 - **Chameleon's bundle adds to startup.** Step 1.1 records its size, and step 1.12 shows whether only the
   components ChamTerm uses must be loaded.
 - **A process per window costs memory**: each window carries its own webview. Step 1.7 records it.
-- **Rust 1.88 holds Tauri at 2.11.** Tauri 2.12 and later need a newer Rust, so a newer Tauri waits for the Materia
-  standard's Rust to move.
+- **Tauri is held at 2.11** from when the standard's Rust was 1.88. Rust 1.100.1 allows 2.12; moving is its own
+  change, with pnpm's minimum release age deciding the version.
+- **The copied `toolchain.jsonc` can drift** from chameleon's until the Chameleon environment serves the standard.
+  Nothing checks the copy against the pins in `rust-toolchain.toml`, `.node-version` and `package.json` yet.
 - **Startup under 300 ms** is tight for a webview on Windows (WebView2's first start). Step 1.12 measures it early
   enough to change course.
 
@@ -312,6 +315,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.8     | Mark Stega & Claude | **The Materia standard moved** (Mark): Rust `1.100.1`, Node `26.13.1`, pnpm `12.24.0`, from chameleon's new `toolchain.jsonc`, now copied to the repository root until the Chameleon environment serves it. The Rust risk on Tauri becomes a choice; a drift risk added |
 | 2026-11-28 | 1.7     | Mark Stega & Claude | **Step 1.2 done**: `chamterm-pty` and six integration tests, green on all three operating systems and each seen to fail with its behavior broken. The tests answer the pseudo-console's cursor-position query, which GitHub's Windows Server runners send and Windows 11 does not; step 1.3's manual check notes it<br><br>**Step 1.1 checked on Windows** (Mark): the window, title, bundled font, theme and `cw-button` render from the CI installer; macOS and Linux wait for a machine |
 | 2026-11-28 | 1.6     | Mark Stega & Claude | **Step 1.1 built**: the Tauri host and a Vite + TypeScript 7.0.2 frontend with Chameleon `27.0.0-preview.2`, its license grant, a theme that follows the OS, and bundled fonts. CI green on all three operating systems, with installers kept as artifacts; the bundle size recorded. The window and the themed `cw-button` wait for a manual check on each operating system<br><br>**Tauri 2.11** (crate 2.11.6, api 2.11.1, cli 2.11.5): Rust 1.88 allows no later crate, and 2.13.0, published that day, failed pnpm's minimum release age; a risk added |
 | 2026-11-28 | 1.5     | Mark Stega & Claude | **Step 0.2 done**: the Cargo workspace, `chamterm-config`, and `ci.yml` (fmt, clippy, tests) green on Windows, macOS and Linux; a deliberately failing test turned all three red, then was reverted<br><br>**The toolchain is the Materia standard** (Mark): Rust `1.88.0`, Node `24.14.1`, pnpm `12.15.0`, chameleon's pins, until [the Chameleon environment](../plans/chameleon-environment.md) makes one standard for every Materia repository |

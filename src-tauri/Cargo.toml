@@ -17,7 +17,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2.6", features = [] }
 
 [dependencies]
-# Rust 1.88, the Materia standard, holds Tauri at 2.11: 2.12 needs a newer Rust.
+# Tauri 2.11 dates from Rust 1.88; Rust 1.100 allows 2.12, a change of its own.
 tauri = { version = "2.11", features = [] }
 
 [lints]

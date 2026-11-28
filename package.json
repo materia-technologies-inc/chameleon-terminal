@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
-  "packageManager": "pnpm@12.15.0",
+  "packageManager": "pnpm@12.24.0",
   "engines": {
-    "node": "24.14.1"
+    "node": "26.13.1"
   },
   "scripts": {
     "dev": "vite",

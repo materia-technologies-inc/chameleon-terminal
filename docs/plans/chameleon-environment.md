@@ -3,7 +3,7 @@ kind: plan
 scope: materia
 status: draft
 confidence: medium
-version: '1.1'
+version: '1.2'
 created: 2026-11-28
 updated: 2026-11-28
 last-reviewed: 2026-11-28
@@ -43,6 +43,9 @@ Some tools exist once per machine whatever directory a shell is in: the .NET SDK
 toolchain, proto itself. Two repositories that pin them differently would fight over the machine. So Materia sets
 **one standard**, one `toolchain.jsonc`, and every repository builds with it (Mark, 2026-11-28). A repository does
 not carry its own `toolchain.jsonc`.
+
+Until this repository exists, ChamTerm keeps a verbatim copy of chameleon's `toolchain.jsonc` at its root, so the
+standard it builds with is written down beside it (Mark, 2026-11-28). The copy goes in Phase 3.
 
 ## Requirements
 
@@ -117,6 +120,7 @@ uses it.
 
 - [ ] ChamTerm gets the thin startup scripts, `.chameleon-environment` and a hook for `pnpm install`.
 - [ ] ChamTerm's CI uses the action.
+- [ ] ChamTerm's copy of `toolchain.jsonc` is deleted.
 - [ ] `verify-environment` checks ChamTerm's `rust-toolchain.toml`, `.node-version` and `packageManager`.
 - [ ] `CONTRIBUTING.md` offers an outside contributor the standard's startup script, with the caveat that it sets
   machine-wide defaults (rustup's default toolchain, the .NET SDKs) and removes versions it does not use; or, instead,
@@ -140,5 +144,6 @@ uses it.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.2     | Mark Stega & Claude | **ChamTerm copies chameleon's `toolchain.jsonc`** (Mark) until this repository serves it; the copy is deleted in Phase 3 |
 | 2026-11-28 | 1.1     | Mark Stega & Claude | **Named `chameleon-environment`, public, MIT** (Mark); the checkout is `~/.materia/chameleon-environment/` and a repository's version file `.chameleon-environment`<br><br>**The Bun conversion finishes in chameleon first** (Mark), as the first item of Phase 1; ChamTerm never uses Deno<br><br>**Both TypeScript pins are in the standard** (Mark) until TypeScript 7 works everywhere<br><br>**Outside contributors are offered the script with its caveat** (Mark), or the versions the pinned files name. No open questions remain |
 | 2026-11-28 | 1.0     | Mark Stega & Claude | **Created**, in ChamTerm until the repository exists. **One Materia standard** (Mark): one `toolchain.jsonc` for every repository, because some tools exist once per machine; repositories declare the lowest standard they build with; their own steps run as a hook; Bun replaces Deno; a GitHub Action for CI; `rust-toolchain.toml` and its kind kept in a repository and checked against the standard. Four phases, four open questions |
