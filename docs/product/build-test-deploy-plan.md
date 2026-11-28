@@ -3,7 +3,7 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.6'
+version: '1.7'
 created: 2026-11-27
 updated: 2026-11-28
 last-reviewed: 2026-11-28
@@ -102,9 +102,10 @@ These hold at the end of every step, and a step is not complete until they are c
 - **Test:** CI runs `pnpm tauri build` on all three operating systems and keeps the bundles as workflow artifacts.
 - **Deploy:** the CI artifacts, unsigned. This is the first build anyone can install.
 - **Done when:**
-  - [ ] `pnpm tauri dev` opens a window titled "ChamTerm" on Windows and macOS, and on Linux under both
-    Wayland and X11.
+  - [ ] The window opens titled "ChamTerm" on Windows and macOS, and on Linux under both Wayland and X11.
+    Windows checked (Mark, 2026-11-28, the CI installer); macOS and Linux wait for a machine.
   - [ ] The `cw-*` element renders and is themed in all three webviews (WebView2, WKWebView, WebKitGTK).
+    WebView2 checked: Noto Sans from the bundle, the theme's surface, the tonal button, no watermark.
   - [x] The size Chameleon adds to the frontend bundle is recorded, as a baseline for step 1.12: the whole frontend
     is 2.65 MB of JavaScript (671 kB gzipped) and 116 kB of CSS, almost all of it Chameleon, because importing the
     package registers every `cw-*` component.
@@ -117,17 +118,24 @@ These hold at the end of every step, and a step is not complete until they are c
 ### Step 1.2 — The PTY crate
 
 - **Build:** `crates/pty` (`chamterm-pty`), with no Tauri dependency: spawn a shell in a given directory, write to it,
-  read its output as a stream, resize it, and report its exit status. The default shell: PowerShell on Windows,
-  `$SHELL` on macOS and Linux.
+  read its output as a stream, resize it, and report its exit status. The default shell: `pwsh` when installed,
+  otherwise Windows PowerShell, on Windows; `$SHELL` as a login shell on macOS and Linux.
 - **Test:** integration tests on all three operating systems:
   - spawning `echo` returns its output;
   - the child's working directory is the one requested;
-  - a resize reaches the child, read back with `stty size` or `$Host.UI.RawUI`;
-  - killing the session reaps the child process.
+  - a resize reaches the child, read back with `stty size` or `[Console]::WindowWidth`;
+  - the exit status is reported;
+  - killing the session reaps the child process;
+  - dropping a running session ends the program and its reader thread.
+
+  The tests play the terminal's part: on some Windows versions (GitHub's Windows Server runners) the pseudo-console
+  asks for the cursor position (`ESC[6n`) at start and holds the program until it is answered.
 - **Deploy:** none; it is a library.
 - **Done when:**
-  - [ ] The tests pass on all three operating systems in CI.
-  - [ ] No PTY reader thread outlives its session.
+  - [x] The tests pass on all three operating systems in CI: run 46176745512. Each was seen to fail with its
+    behavior broken, on Windows.
+  - [x] No PTY reader thread outlives its session: dropping a session joins it, and the test fails when the
+    terminal is left open.
 
 ### Step 1.3 — One terminal in the window
 
@@ -137,7 +145,9 @@ These hold at the end of every step, and a step is not complete until they are c
   - A Rust test checks the bridge: output is delivered in order, and bytes split across reads stay intact
     (UTF-8 and escape sequences).
   - A manual check on each operating system: `vim`, `htop` (or `btm` on Windows), `claude`, and a resize while
-    each is running.
+    each is running. On Windows Server and older Windows 10, the window shows a prompt at all only because
+    xterm.js answers the pseudo-console's cursor-position query; the check includes such a machine where one is
+    available.
 - **Deploy:** the CI artifacts.
 - **Done when:**
   - [ ] The manual check passes on Windows and macOS, and is recorded for Linux.
@@ -302,6 +312,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.7     | Mark Stega & Claude | **Step 1.2 done**: `chamterm-pty` and six integration tests, green on all three operating systems and each seen to fail with its behavior broken. The tests answer the pseudo-console's cursor-position query, which GitHub's Windows Server runners send and Windows 11 does not; step 1.3's manual check notes it<br><br>**Step 1.1 checked on Windows** (Mark): the window, title, bundled font, theme and `cw-button` render from the CI installer; macOS and Linux wait for a machine |
 | 2026-11-28 | 1.6     | Mark Stega & Claude | **Step 1.1 built**: the Tauri host and a Vite + TypeScript 7.0.2 frontend with Chameleon `27.0.0-preview.2`, its license grant, a theme that follows the OS, and bundled fonts. CI green on all three operating systems, with installers kept as artifacts; the bundle size recorded. The window and the themed `cw-button` wait for a manual check on each operating system<br><br>**Tauri 2.11** (crate 2.11.6, api 2.11.1, cli 2.11.5): Rust 1.88 allows no later crate, and 2.13.0, published that day, failed pnpm's minimum release age; a risk added |
 | 2026-11-28 | 1.5     | Mark Stega & Claude | **Step 0.2 done**: the Cargo workspace, `chamterm-config`, and `ci.yml` (fmt, clippy, tests) green on Windows, macOS and Linux; a deliberately failing test turned all three red, then was reverted<br><br>**The toolchain is the Materia standard** (Mark): Rust `1.88.0`, Node `24.14.1`, pnpm `12.15.0`, chameleon's pins, until [the Chameleon environment](../plans/chameleon-environment.md) makes one standard for every Materia repository |
 | 2026-11-28 | 1.4     | Mark Stega & Claude | **Step 0.1 built**: `.gitattributes` (LF), `.editorconfig`, `.gitignore`, Rust `1.100.1` and Node `26.13.1` pinned, the MIT `LICENSE`, `CONTRIBUTING.md`, `CODEOWNERS` naming `MateriaAdmins`, ADR 0001, and the `docs/` folders. The CRLF check passes, and was seen to fail on the commit before. The `main` ruleset (Mark) requires a code owner's approval, with bypass for pull requests only; its check waits for the first pull request |
