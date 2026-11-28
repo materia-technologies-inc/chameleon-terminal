@@ -52,11 +52,28 @@ mod tests {
     }
 
     #[test]
-    fn characters_and_escape_sequences_cut_across_chunks_arrive_intact() {
+    fn characters_and_escape_sequences_cut_across_messages_arrive_intact() {
         // "€" is E2 82 AC; the cuts fall inside it and inside the color sequence ESC [ 3 1 m.
         let chunks: [&[u8]; 3] = [b"price \xe2\x82", b"\xac \x1b[3", b"1mred\x1b[0m"];
-        let messages = forward_all(&chunks);
-        assert_eq!(messages.concat(), chunks.concat());
+        let (sender, output) = mpsc::channel();
+        let (deliver, delivered) = mpsc::channel();
+        let forwarder = thread::spawn(move || {
+            forward(&output, |message| deliver.send(message).is_ok());
+        });
+        // Each chunk is sent only after the one before it was delivered, so each travels as its own message and
+        // the cuts survive to the webview.
+        let mut messages = Vec::new();
+        for chunk in chunks {
+            sender.send(chunk.to_vec()).expect("the stream is open");
+            messages.push(
+                delivered
+                    .recv_timeout(DEADLINE)
+                    .expect("the chunk is delivered"),
+            );
+        }
+        drop(sender);
+        forwarder.join().expect("forwarding ends with the stream");
+        assert_eq!(messages, chunks.map(<[u8]>::to_vec));
     }
 
     #[test]
