@@ -65,6 +65,7 @@ docs/           product/, adr/, design/, plans/, dev/
   ChamTerm does not use.
 - **On Windows, run builds in PowerShell**, not Git Bash.
 - Package manager: **`pnpm`**. Not `npm` or `yarn`.
+- **Never Deno.** Scripts run on Bun. The toolchain is the Materia standard: `docs/plans/chameleon-environment.md`.
 
 ## 7. Commands
 

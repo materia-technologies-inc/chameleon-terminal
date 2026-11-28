@@ -6,4 +6,4 @@ documents in `docs/product/`.
 
 | Plan | About |
 | :--- | :---- |
-| [dev-environment.md](dev-environment.md) | One Materia-wide toolchain standard in its own repository, used by version |
+| [chameleon-environment.md](chameleon-environment.md) | One Materia-wide toolchain standard in its own repository, used by version |
