@@ -3,10 +3,10 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.3'
+version: '1.4'
 created: 2026-11-27
-updated: 2026-11-27
-last-reviewed: 2026-11-27
+updated: 2026-11-28
+last-reviewed: 2026-11-28
 owners:
   - Mark Stega
 open-questions: []
@@ -69,11 +69,14 @@ These hold at the end of every step, and a step is not complete until they are c
   `CONTRIBUTING.md` says a contributor needs their own Chameleon license to build ChamTerm, and that Materia reviews
   every pull request and makes every release. `CODEOWNERS` names Materia, and `main` requires a code owner's
   approval to merge.
-- **Test:** none; nothing runs yet.
+- **Test:** a clone made with `core.autocrlf=true` holds no CRLF; the commit before `.gitattributes`, cloned the
+  same way, holds three files with CRLF, so the check can fail. Count CR bytes with a script: Git Bash's `grep` does
+  not see them.
 - **Done when:**
-  - [ ] A fresh clone on Windows has no CRLF in its working tree.
-  - [ ] A pull request to `main` cannot merge without a Materia approval.
-  - [ ] [ADR 0001](../adr/0001-use-tauri-v2.md) records the stack choice.
+  - [x] A fresh clone on Windows has no CRLF in its working tree.
+  - [ ] A pull request to `main` cannot merge without a Materia approval. The `main` ruleset is active, with
+    admins and `MateriaAdmins` bypassing for pull requests only (2026-11-28); checked on the first pull request.
+  - [x] [ADR 0001](../adr/0001-use-tauri-v2.md) records the stack choice.
 
 ### Step 0.2 — Empty Cargo workspace and CI
 
@@ -288,6 +291,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-28 | 1.4     | Mark Stega & Claude | **Step 0.1 built**: `.gitattributes` (LF), `.editorconfig`, `.gitignore`, Rust `1.100.1` and Node `26.13.1` pinned, the MIT `LICENSE`, `CONTRIBUTING.md`, `CODEOWNERS` naming `MateriaAdmins`, ADR 0001, and the `docs/` folders. The CRLF check passes, and was seen to fail on the commit before. The `main` ruleset (Mark) requires a code owner's approval, with bypass for pull requests only; its check waits for the first pull request |
 | 2026-11-27 | 1.3     | Mark Stega & Claude | **Taskbar entries follow the user's taskbar** (Mark): one app ID for every process, as VS Code does, so each window is its own entry in Start11 or with "Combine taskbar buttons: Never", and grouped under Windows' default; checked in step 1.7 |
 | 2026-11-27 | 1.2     | Mark Stega & Claude | **MIT license** (Mark), in step 0.1<br><br>**Contributors need their own Chameleon license; Materia approves every pull request and makes every release** (Mark): `CONTRIBUTING.md`, `CODEOWNERS` and a required approval on `main` in step 0.1; only Materia starts the release workflow in step 1.14<br><br>**`chameleon-components-web` from npm**, the latest public release, `27.0.0-preview.2` today (Mark)<br><br>**One process per window** (Mark), so a crash takes down one window, not every session: step 1.7 rewritten around a lock and a local socket per root, with crash-isolation tests and a WebView2 user data folder per process; a memory risk added<br><br>**GitHub Releases, unsigned** (Mark), in step 1.14; signing and other channels after the MVP<br><br>**An opt-in update check** (Mark), off by default, in step 1.13<br><br>**A new open question**: whether each window gets its own taskbar button on Windows |
 | 2026-11-27 | 1.1     | Mark Stega & Claude | **Chameleon `cw-*` components for the UI** (Mark): installed and themed in step 1.1, the tab bar in step 1.8; a new open question about the release and registry; a startup risk<br><br>**A desktop launch opens a directory picker** (Mark), in step 1.5<br><br>**A second launch focuses the directory's window** (Mark), and `--new-window` opens another, in step 1.7<br><br>**Tab keys on Windows and Linux are `Ctrl+Shift`/`Alt`** (Mark), in step 1.8 |
