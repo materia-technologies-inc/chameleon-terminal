@@ -11,6 +11,6 @@ mod tests {
 
     #[test]
     fn config_file_is_toml() {
-        assert_eq!(CONFIG_FILE_NAME, "config.json"); // deliberately wrong: CI must go red
+        assert_eq!(CONFIG_FILE_NAME, "config.toml");
     }
 }
