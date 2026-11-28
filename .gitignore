@@ -1,0 +1,24 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Node and the frontend build
+node_modules/
+/dist/
+
+# Tauri
+/src-tauri/target/
+/src-tauri/gen/schemas/
+
+# Logs and local state
+*.log
+.env
+.env.*
+.claude/settings.local.json
+
+# Operating systems and editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
