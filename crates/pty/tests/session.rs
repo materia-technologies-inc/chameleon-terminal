@@ -7,7 +7,7 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use chamterm_pty::{Program, Session, SessionConfig, Size};
+use chamterm_pty::{ExitStatus, Program, Session, SessionConfig, Size};
 
 /// Long enough for a slow CI runner to start a shell; a pass never waits this long.
 const DEADLINE: Duration = Duration::from_secs(30);
@@ -39,22 +39,73 @@ fn spawn(program: Program, cwd: &Path) -> Session {
     .expect("the session starts")
 }
 
+/// The terminal's side of a session, as xterm.js plays it in the app: it reads the output and answers the
+/// queries a program sends its terminal.
+///
+/// Windows' pseudo-console asks where the cursor is (`ESC[6n`) when it starts, on some Windows versions, and holds
+/// the program until it gets an answer; a test that never answers sees no output at all.
+struct Terminal {
+    seen: Vec<u8>,
+    answered: usize,
+}
+
+const CURSOR_POSITION_QUERY: &str = "\x1b[6n";
+
+impl Terminal {
+    fn new() -> Self {
+        Self {
+            seen: Vec::new(),
+            answered: 0,
+        }
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.seen).into_owned()
+    }
+
+    /// Takes whatever output arrives within `wait`, and answers every new cursor-position query.
+    fn pump(&mut self, session: &mut Session, wait: Duration) {
+        if let Ok(chunk) = session.output().recv_timeout(wait) {
+            self.seen.extend_from_slice(&chunk);
+            let asked = self.text().matches(CURSOR_POSITION_QUERY).count();
+            for _ in self.answered..asked {
+                session.write(b"\x1b[1;1R").expect("the answer is sent");
+            }
+            self.answered = asked;
+        }
+    }
+}
+
 /// Reads output until it contains `needle`, and returns everything read. Panics at the deadline, showing what
 /// arrived.
-fn read_until(session: &Session, needle: &str) -> String {
+fn read_until(session: &mut Session, needle: &str) -> String {
     let start = Instant::now();
-    let mut seen = Vec::new();
+    let mut terminal = Terminal::new();
     while start.elapsed() < DEADLINE {
-        if let Ok(chunk) = session.output().recv_timeout(Duration::from_millis(100)) {
-            seen.extend_from_slice(&chunk);
-            if String::from_utf8_lossy(&seen).contains(needle) {
-                return String::from_utf8_lossy(&seen).into_owned();
-            }
+        terminal.pump(session, Duration::from_millis(100));
+        if terminal.text().contains(needle) {
+            return terminal.text();
         }
     }
     panic!(
         "no {needle:?} within {DEADLINE:?}; the output was:\n{}",
-        String::from_utf8_lossy(&seen)
+        terminal.text()
+    );
+}
+
+/// Plays the terminal until the program ends, and returns how it ended. Panics at the deadline.
+fn run_to_exit(session: &mut Session) -> ExitStatus {
+    let start = Instant::now();
+    let mut terminal = Terminal::new();
+    while start.elapsed() < DEADLINE {
+        if let Some(status) = session.try_wait().expect("the check succeeds") {
+            return status;
+        }
+        terminal.pump(session, Duration::from_millis(100));
+    }
+    panic!(
+        "the program did not end within {DEADLINE:?}; the output was:\n{}",
+        terminal.text()
     );
 }
 
@@ -82,8 +133,8 @@ fn temp_dir(prefix: &str) -> tempfile::TempDir {
 #[test]
 fn output_arrives() {
     let dir = temp_dir("chamterm-output-");
-    let session = spawn(run_command("echo chamterm-marker-7f3a"), dir.path());
-    read_until(&session, "chamterm-marker-7f3a");
+    let mut session = spawn(run_command("echo chamterm-marker-7f3a"), dir.path());
+    read_until(&mut session, "chamterm-marker-7f3a");
 }
 
 #[test]
@@ -96,9 +147,9 @@ fn program_starts_in_the_requested_directory() {
         .to_string_lossy()
         .into_owned();
     let print_cwd = if cfg!(windows) { "cd" } else { "pwd" };
-    let session = spawn(run_command(print_cwd), dir.path());
+    let mut session = spawn(run_command(print_cwd), dir.path());
     // macOS reports /var as /private/var and Windows may shorten the path, so match the unique directory name.
-    read_until(&session, &name);
+    read_until(&mut session, &name);
 }
 
 #[test]
@@ -118,18 +169,14 @@ fn resize_reaches_the_program() {
         "echo \"size=$(stty size | tr ' ' x)\"\n"
     };
     session.write(ask.as_bytes()).expect("the command is typed");
-    read_until(&session, "size=33x101");
+    read_until(&mut session, "size=33x101");
 }
 
 #[test]
 fn exit_status_is_reported() {
     let dir = temp_dir("chamterm-exit-");
     let mut session = spawn(run_command("exit 3"), dir.path());
-    let status = finishes_within_deadline("waiting for the exit", move || {
-        let status = session.wait().expect("the wait succeeds");
-        (status, session)
-    })
-    .0;
+    let status = run_to_exit(&mut session);
     assert_eq!(status.code(), 3);
     assert!(!status.success());
 }
