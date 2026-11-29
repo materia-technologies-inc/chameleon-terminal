@@ -326,6 +326,7 @@ name = "chamterm"
 version = "0.1.0"
 dependencies = [
  "chamterm-pty",
+ "serde_json",
  "tauri",
  "tauri-build",
 ]

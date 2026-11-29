@@ -80,7 +80,17 @@ class Input {
 }
 
 export async function startTerminal(element: HTMLElement): Promise<void> {
+  // Set below, once the terminal can show an error.
+  let report: (error: unknown) => void = () => {};
   const term = new Terminal({
+    // A link opens in the browser on Ctrl+click (Cmd+click on macOS), as in Windows Terminal and VS Code; a plain
+    // click stays with the program. xterm.js's own handler would ask with confirm() and open the link in this
+    // webview, replacing the terminal.
+    linkHandler: {
+      activate: (event, uri) => {
+        if (event.ctrlKey || event.metaKey) invoke("open_link", { url: uri }).catch((e) => report(e));
+      },
+    },
     fontFamily: FONT_FAMILY,
     fontSize: 14,
     cursorBlink: true,
@@ -91,7 +101,14 @@ export async function startTerminal(element: HTMLElement): Promise<void> {
   term.open(element);
   fit.fit();
 
-  const report = (error: unknown) => term.write(`\r\n\x1b[31mChamTerm: ${String(error)}\x1b[0m\r\n`);
+  // An error repeated by every keystroke is shown once.
+  let lastReported = "";
+  report = (error: unknown) => {
+    const text = String(error);
+    if (text === lastReported) return;
+    lastReported = text;
+    term.write(`\r\n\x1b[31mChamTerm: ${text}\x1b[0m\r\n`);
+  };
 
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     term.options.theme = themeFromTokens();

@@ -3,7 +3,7 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.11'
+version: '1.12'
 created: 2026-11-27
 updated: 2026-11-29
 last-reviewed: 2026-11-28
@@ -163,7 +163,11 @@ These hold at the end of every step, and a step is not complete until they are c
     2026-11-29, `pnpm tauri dev`): the prompt, `echo héllo €`, a Unicode paste, `claude` with a resize, and `exit`
     closing the window pass. Colors were unreadable on the light background (xterm.js's yellow is 1.3:1), so
     ChamTerm now sets its own 16 colors for light and dark, each at least 4.5:1, to be checked again. vim and `btm`
-    were not installed.
+    are not checked on Windows (Mark). Ctrl+R, Ctrl+F and Ctrl+P reach the shell. Clicking a link in Claude Code
+    broke the terminal: xterm.js asked with `confirm()` and opened the link in the webview, a call to the host
+    failed, Tauri moved every later call to its `postMessage` fallback, and `terminal_write` refused its JSON. Now
+    `terminal_write` takes both, a Ctrl+click (Cmd+click) opens `http` and `https` links in the default browser, and
+    the webview cannot leave ChamTerm's pages; to be checked again.
   - [x] `docs/dev/manual-checks.md` lists the check, so later steps can repeat it.
 
 ### Step 1.4 — GPU rendering with a fallback
@@ -330,6 +334,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-29 | 1.12    | Mark Stega & Claude | **Links open in the browser on Ctrl+click** (Cmd+click on macOS), after a click on a link broke the terminal; the webview stays on ChamTerm's pages, and input survives Tauri's IPC fallback. vim and `btm` are not checked on Windows (Mark) |
 | 2026-11-29 | 1.11    | Mark Stega & Claude | **Step 1.3's first manual check on Windows** (Mark) recorded; ChamTerm's own 16 colors for light and dark, at least 4.5:1, replace xterm.js's, which are made for a dark background |
 | 2026-11-28 | 1.10    | Mark Stega & Claude | **The window closes when its last shell exits** (Mark); the open question is closed. `chamterm-pty` gains an exit watch, tested and seen to fail, and corrects portable-pty 0.9.0's Windows killer, which reports success as failure. A risk added: the resize test fails under heavy load |
 | 2026-11-28 | 1.9     | Mark Stega & Claude | **Step 1.3 built**: xterm.js 6.0.0 bound to one PTY session, output as raw bytes on a channel, input in order; the bridge's four tests green on all three operating systems and each seen to fail. The manual check waits; an open question added: what the window does when the shell exits |

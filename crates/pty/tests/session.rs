@@ -202,8 +202,7 @@ fn the_exit_watch_tells_another_thread() {
         terminal.pump(&mut session, Duration::from_millis(100));
     }
     panic!(
-        "the watch did not report the end within {DEADLINE:?}; the output was:
-{}",
+        "the watch did not report the end within {DEADLINE:?}; the output was:\n{}",
         terminal.text()
     );
 }

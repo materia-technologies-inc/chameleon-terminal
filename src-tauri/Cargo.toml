@@ -20,6 +20,7 @@ tauri-build = { version = "2.6", features = [] }
 # Tauri 2.11 dates from Rust 1.88; Rust 1.100 allows 2.12, a change of its own.
 tauri = { version = "2.11", features = [] }
 chamterm-pty = { path = "../crates/pty" }
+serde_json = "1"
 
 [lints]
 workspace = true

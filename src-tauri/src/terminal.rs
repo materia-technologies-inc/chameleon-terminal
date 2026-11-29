@@ -3,6 +3,7 @@
 //! Output goes to the webview on a Tauri channel, as raw bytes (see `bridge`). Input arrives as a raw request body,
 //! so keystrokes and pastes are bytes end to end. When the shell exits, the window closes (Mark, 2026-11-28).
 
+use std::borrow::Cow;
 use std::sync::{Mutex, MutexGuard};
 use std::thread;
 
@@ -90,18 +91,28 @@ pub fn terminal_start(
     Ok(())
 }
 
+/// The bytes in a `terminal_write` request. The webview sends them as a raw body; once a call has failed (a
+/// navigation can abort one), Tauri sends every later call by its fallback, `postMessage`, which carries them as a
+/// JSON array of numbers.
+fn input_bytes(body: &InvokeBody) -> Result<Cow<'_, [u8]>, String> {
+    match body {
+        InvokeBody::Raw(bytes) => Ok(Cow::Borrowed(bytes)),
+        InvokeBody::Json(value) => serde_json::from_value::<Vec<u8>>(value.clone())
+            .map(Cow::Owned)
+            .map_err(|e| format!("terminal_write takes bytes: {e}")),
+    }
+}
+
 /// Sends the request's bytes to the shell as typed.
 #[tauri::command]
 pub fn terminal_write(request: Request<'_>, terminal: State<'_, Terminal>) -> Result<(), String> {
-    let InvokeBody::Raw(bytes) = request.body() else {
-        return Err("terminal_write takes raw bytes".to_owned());
-    };
+    let bytes = input_bytes(request.body())?;
     let mut slot = terminal.lock()?;
     let session = slot
         .session
         .as_mut()
         .ok_or("the terminal has not started")?;
-    session.write(bytes).map_err(|e| e.to_string())
+    session.write(&bytes).map_err(|e| e.to_string())
 }
 
 /// Tells the shell the terminal is now `rows` by `cols`.
@@ -114,4 +125,29 @@ pub fn terminal_resize(rows: u16, cols: u16, terminal: State<'_, Terminal>) -> R
         .as_ref()
         .ok_or("the terminal has not started")?;
     session.resize(size).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_arrives_as_raw_bytes() {
+        let body = InvokeBody::Raw(vec![0x1b, b'[', b'A', 0xe2, 0x82, 0xac]);
+        assert_eq!(&*input_bytes(&body).unwrap(), b"\x1b[A\xe2\x82\xac");
+    }
+
+    #[test]
+    fn input_arrives_as_json_after_the_fallback() {
+        let body = InvokeBody::Json(serde_json::json!([0x1b, 91, 65, 226, 130, 172]));
+        assert_eq!(&*input_bytes(&body).unwrap(), b"\x1b[A\xe2\x82\xac");
+    }
+
+    #[test]
+    fn input_that_is_not_bytes_is_refused() {
+        let body = InvokeBody::Json(serde_json::json!({"rows": 24}));
+        assert!(input_bytes(&body).is_err());
+        let body = InvokeBody::Json(serde_json::json!([256]));
+        assert!(input_bytes(&body).is_err());
+    }
 }
