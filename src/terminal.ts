@@ -1,8 +1,10 @@
 // The window's terminal: xterm.js bound to one PTY session in the Tauri host (src-tauri/src/terminal.rs).
 import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { useGpuRenderer } from "./renderer.ts";
 
 // Installed fonts only: ChamTerm fetches nothing. The font becomes a setting in step 1.11.
 const FONT_FAMILY =
@@ -99,6 +101,9 @@ export async function startTerminal(element: HTMLElement): Promise<void> {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(element);
+  useGpuRenderer(term, () => new WebglAddon(), (renderer, reason) =>
+    console.info(`ChamTerm renders with ${renderer}${reason ? `: ${reason}` : ""}`),
+  );
   fit.fit();
 
   // An error repeated by every keystroke is shown once.

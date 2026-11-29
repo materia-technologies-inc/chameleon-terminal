@@ -77,6 +77,7 @@ Filled in as the plan's steps land.
 | Rust tests | `cargo test --workspace` |
 | Rust lint | `cargo fmt --check` and `cargo clippy --workspace -- -D warnings` |
 | Frontend checks | `pnpm check` |
+| Frontend tests | `pnpm test` (Node's test runner, `tests/`) |
 | Release build | `pnpm tauri build` |
 
 ## 8. Testing
