@@ -25,10 +25,21 @@ check: there the pseudo-console waits until xterm.js answers its cursor-position
 | 10 | Look at colored output (PowerShell's commands are yellow, its strings cyan) in light and dark mode | Every color is easy to read on the background |
 | 11 | In Claude Code, click a link, then Ctrl+click it (Cmd+click on macOS) | The click does nothing to the window; the Ctrl+click opens the link in the default browser, and the terminal keeps working |
 
+## Rendering (step 1.4)
+
+Start ChamTerm with `pnpm tauri dev`: the meter that measures the frame rate is in development builds only. Keep the
+window visible and its size fixed while the benchmark runs; a hidden window draws no frames.
+
+| # | Do | Expect |
+| :- | :- | :----- |
+| 12 | Open the webview's console (right-click, Inspect) | `ChamTerm renders with webgl`. On a machine without WebGL, `ChamTerm renders with dom` and the reason |
+| 13 | `bun scripts/bench-scroll.ts` | 300,000 lines scroll past, then one line: the OS, the megabytes printed, the renderer and the frame rate. Record the line; 60 fps or better passes (a display's refresh rate caps it) |
+
 ## Change Log
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-29 | 1.3     | Mark Stega & Claude | **Rendering checks** for step 1.4: the renderer in use, and the scroll benchmark |
 | 2026-11-29 | 1.2     | Mark Stega & Claude | **vim and `htop` are not checked on Windows** (Mark): not part of the workflow there. A check for links added |
 | 2026-11-29 | 1.1     | Mark Stega & Claude | **The first run on Windows** (Mark): paste and `exit` described as they behave; a check for readable colors added |
 | 2026-11-28 | 1.0     | Mark Stega & Claude | **Created** with the terminal checks of step 1.3 |

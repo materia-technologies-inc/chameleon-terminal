@@ -4,7 +4,8 @@ import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { Channel, invoke } from "@tauri-apps/api/core";
-import { useGpuRenderer } from "./renderer.ts";
+import { useGpuRenderer, type Renderer } from "./renderer.ts";
+import { installBenchMeter } from "./bench.ts";
 
 // Installed fonts only: ChamTerm fetches nothing. The font becomes a setting in step 1.11.
 const FONT_FAMILY =
@@ -101,9 +102,12 @@ export async function startTerminal(element: HTMLElement): Promise<void> {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(element);
-  useGpuRenderer(term, () => new WebglAddon(), (renderer, reason) =>
-    console.info(`ChamTerm renders with ${renderer}${reason ? `: ${reason}` : ""}`),
-  );
+  let renderer: Renderer = "dom";
+  useGpuRenderer(term, () => new WebglAddon(), (now, reason) => {
+    renderer = now;
+    console.info(`ChamTerm renders with ${now}${reason ? `: ${reason}` : ""}`);
+  });
+  if (import.meta.env.DEV) installBenchMeter(term, () => renderer);
   fit.fit();
 
   // An error repeated by every keystroke is shown once.

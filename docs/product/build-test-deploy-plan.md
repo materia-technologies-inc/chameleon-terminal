@@ -3,7 +3,7 @@ kind: plan
 scope: product
 status: draft
 confidence: medium
-version: '1.13'
+version: '1.14'
 created: 2026-11-27
 updated: 2026-11-29
 last-reviewed: 2026-11-28
@@ -179,7 +179,15 @@ These hold at the end of every step, and a step is not complete until they are c
 - **Test:**
   - A unit test forces a context loss and checks the fallback.
   - A scroll benchmark in a script (`scripts/bench-scroll`) prints a large file and records the frame rate.
+- **Built:** `@xterm/addon-webgl` 0.19.0. xterm.js 6 has no canvas renderer (its canvas addon stops at xterm.js 5),
+  so the fallback is xterm.js's own DOM renderer; the renderer in use, and the reason for a fallback, go to the
+  webview's console. `bun scripts/bench-scroll.ts [file]` prints the file, or 300,000 generated lines, between two
+  private escape sequences (`OSC 7701`); in a development build the terminal counts the frames it draws between them
+  and answers on the script's input, as a terminal answers a query, and the script prints the result. The frontend
+  tests run on Node's test runner (`pnpm test`), in CI on all three operating systems.
 - **Done when:**
+  - [x] The fallback's four tests pass and the meter's three, each seen to fail with its behavior broken: WebGL
+    that cannot start or load, a lost context (once), frames counted per run, and the answer.
   - [ ] Scrolling runs at 60 fps or better on Windows and macOS, measured; Linux is measured and recorded.
 
 ### Step 1.5 — `chamterm [path]` and the window title
@@ -336,6 +344,7 @@ rather than on a development build.
 
 | Date       | Version | Author | Change  |
 | :--------- | :------ | :----- | :------ |
+| 2026-11-29 | 1.14    | Mark Stega & Claude | **Step 1.4 built**: WebGL with the DOM renderer as the fallback, since xterm.js 6 has no canvas renderer; the scroll benchmark and its meter; frontend tests on Node's test runner. The frame rate waits to be measured |
 | 2026-11-29 | 1.13    | Mark Stega & Claude | **Step 1.3's manual check passes on Windows** (Mark): readable colors in light and dark, and links that open in the browser only on Ctrl+click |
 | 2026-11-29 | 1.12    | Mark Stega & Claude | **Links open in the browser on Ctrl+click** (Cmd+click on macOS), after a click on a link broke the terminal; the webview stays on ChamTerm's pages, and input survives Tauri's IPC fallback. vim and `btm` are not checked on Windows (Mark) |
 | 2026-11-29 | 1.11    | Mark Stega & Claude | **Step 1.3's first manual check on Windows** (Mark) recorded; ChamTerm's own 16 colors for light and dark, at least 4.5:1, replace xterm.js's, which are made for a dark background |
