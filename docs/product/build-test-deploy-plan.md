@@ -186,7 +186,7 @@ These hold at the end of every step, and a step is not complete until they are c
   and answers on the script's input, as a terminal answers a query, and the script prints the result. The frontend
   tests run on Node's test runner (`pnpm test`), in CI on all three operating systems.
 - **Done when:**
-  - [x] The fallback's four tests pass and the meter's three, each seen to fail with its behavior broken: WebGL
+  - [x] The fallback's four tests pass and the meter's three, on all three operating systems (run 46326913162), each seen to fail with its behavior broken: WebGL
     that cannot start or load, a lost context (once), frames counted per run, and the answer.
   - [ ] Scrolling runs at 60 fps or better on Windows and macOS, measured; Linux is measured and recorded.
 
